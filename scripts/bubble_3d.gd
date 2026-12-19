@@ -1,0 +1,81 @@
+class_name Bubble3D
+extends Node3D
+
+const COLORS := [
+	Color(1.0, 0.25, 0.38),   # 0: Ruby Red
+	Color(0.20, 0.78, 1.0),   # 1: Cyan Blue
+	Color(0.25, 0.92, 0.48),  # 2: Emerald Green
+	Color(1.0, 0.82, 0.18),   # 3: Solar Gold
+	Color(0.75, 0.32, 1.0),   # 4: Neon Violet
+	Color(1.0, 0.50, 0.16),   # 5: Tangerine
+]
+
+var color_index: int = 0
+var grid_row: int = -1
+var grid_col: int = -1
+var is_falling: bool = false
+var fall_velocity: Vector3 = Vector3.ZERO
+var _mesh_instance: MeshInstance3D
+var _base_scale: Vector3 = Vector3.ONE
+var _bob_offset: float = 0.0
+
+func _ready() -> void:
+	_bob_offset = randf() * TAU
+	_build_visual()
+
+func _build_visual() -> void:
+	_mesh_instance = MeshInstance3D.new()
+	var sphere := SphereMesh.new()
+	sphere.radius = 0.46
+	sphere.height = 0.92
+	sphere.radial_segments = 24
+	sphere.rings = 16
+	_mesh_instance.mesh = sphere
+
+	var mat := StandardMaterial3D.new()
+	var c := get_color_value(color_index)
+	mat.albedo_color = c
+	mat.metallic = 0.25
+	mat.roughness = 0.15
+	mat.clearcoat_enabled = true
+	mat.clearcoat = 0.85
+	mat.clearcoat_roughness = 0.1
+	mat.emission_enabled = true
+	mat.emission = c * 0.22
+	mat.emission_energy_multiplier = 1.2
+	_mesh_instance.material_override = mat
+	add_child(_mesh_instance)
+
+func set_color_index(idx: int) -> void:
+	color_index = idx
+	if _mesh_instance and _mesh_instance.material_override is StandardMaterial3D:
+		var mat := _mesh_instance.material_override as StandardMaterial3D
+		var c := get_color_value(idx)
+		mat.albedo_color = c
+		mat.emission = c * 0.22
+
+static func get_color_value(idx: int) -> Color:
+	return COLORS[clampi(idx, 0, COLORS.size() - 1)]
+
+func _process(delta: float) -> void:
+	if is_falling:
+		fall_velocity.y -= 24.0 * delta
+		position += fall_velocity * delta
+		rotate_x(delta * 4.0)
+		rotate_z(delta * 3.0)
+		if position.y < -12.0:
+			queue_free()
+	else:
+		# Subtle 3D breathing/bobbing
+		var t := Time.get_ticks_msec() * 0.003 + _bob_offset
+		_mesh_instance.scale = _base_scale * (1.0 + sin(t) * 0.025)
+
+func start_fall() -> void:
+	is_falling = true
+	fall_velocity = Vector3(randf_range(-2.5, 2.5), randf_range(2.0, 5.0), randf_range(-1.5, 1.5))
+
+func pop_animate() -> void:
+	var tw := create_tween()
+	tw.tween_property(self, "scale", Vector3.ONE * 1.35, 0.08)
+	tw.tween_property(self, "scale", Vector3.ZERO, 0.08)
+	tw.tween_callback(queue_free)

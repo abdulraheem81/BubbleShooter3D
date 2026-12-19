@@ -1,0 +1,53 @@
+name: Build Bubble Shooter 3D
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.3
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Link Godot Export Templates
+        run: |
+          mkdir -p "$HOME/.local/share/godot"
+          ln -s /root/.local/share/godot/export_templates "$HOME/.local/share/godot/export_templates"
+
+      - name: Export Windows Desktop
+        run: |
+          mkdir -p builds/windows
+          godot --headless --verbose --export-release "Windows Desktop" builds/windows/BubbleShooter3D.exe
+
+      - name: Export macOS
+        run: |
+          mkdir -p builds/macos
+          godot --headless --verbose --export-release "macOS" builds/macos/BubbleShooter3D.zip
+
+      - name: Export Android APK
+        run: |
+          mkdir -p builds/android
+          godot --headless --verbose --export-debug "Android" builds/android/BubbleShooter3D.apk
+
+      - name: Upload Windows Build
+        uses: actions/upload-artifact@v4
+        with:
+          name: BubbleShooter3D-Windows
+          path: builds/windows/
+
+      - name: Upload macOS Build
+        uses: actions/upload-artifact@v4
+        with:
+          name: BubbleShooter3D-macOS
+          path: builds/macos/
+
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: BubbleShooter3D-Android-APK
+          path: builds/android/

@@ -29,6 +29,17 @@ jobs:
           mkdir -p builds/macos
           godot --headless --verbose --export-release "macOS" builds/macos/BubbleShooter3D.zip
 
+      - name: Setup Android Keystore & Java SDK
+        run: |
+          keytool -genkey -v -keystore /tmp/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          mkdir -p "$HOME/.config/godot"
+          cat << 'EOF' >> "$HOME/.config/godot/editor_settings-4.3.tres"
+          export/android/debug_keystore = "/tmp/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          export/android/java_sdk_path = "/usr/lib/jvm/java-17-openjdk-amd64"
+          EOF
+
       - name: Export Android APK
         run: |
           mkdir -p builds/android

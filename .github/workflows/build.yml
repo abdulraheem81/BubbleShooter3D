@@ -1,36 +1,53 @@
-# This is a basic workflow to help you get started with Actions
+name: Build Bubble Shooter 3D
 
-name: CI
-
-# Controls when the workflow will run
 on:
-  # Triggers the workflow on push or pull request events but only for the "main" branch
   push:
-    branches: [ "main" ]
-  pull_request:
-    branches: [ "main" ]
-
-  # Allows you to run this workflow manually from the Actions tab
+    branches: [ main, master ]
   workflow_dispatch:
 
-# A workflow run is made up of one or more jobs that can run sequentially or in parallel
 jobs:
-  # This workflow contains a single job called "build"
-  build:
-    # The type of runner that the job will run on
+  export:
     runs-on: ubuntu-latest
-
-    # Steps represent a sequence of tasks that will be executed as part of the job
+    container:
+      image: barichello/godot-ci:4.3
     steps:
-      # Checks-out your repository under $GITHUB_WORKSPACE, so your job can access it
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      # Runs a single command using the runners shell
-      - name: Run a one-line script
-        run: echo Hello, world!
-
-      # Runs a set of commands using the runners shell
-      - name: Run a multi-line script
+      - name: Link Godot Export Templates
         run: |
-          echo Add other actions to build,
-          echo test, and deploy your project.
+          mkdir -p "$HOME/.local/share/godot"
+          ln -s /root/.local/share/godot/export_templates "$HOME/.local/share/godot/export_templates"
+
+      - name: Export Windows Desktop
+        run: |
+          mkdir -p builds/windows
+          godot --headless --verbose --export-release "Windows Desktop" builds/windows/BubbleShooter3D.exe
+
+      - name: Export macOS
+        run: |
+          mkdir -p builds/macos
+          godot --headless --verbose --export-release "macOS" builds/macos/BubbleShooter3D.zip
+
+      - name: Export Android APK
+        run: |
+          mkdir -p builds/android
+          godot --headless --verbose --export-debug "Android" builds/android/BubbleShooter3D.apk
+
+      - name: Upload Windows Build
+        uses: actions/upload-artifact@v4
+        with:
+          name: BubbleShooter3D-Windows
+          path: builds/windows/
+
+      - name: Upload macOS Build
+        uses: actions/upload-artifact@v4
+        with:
+          name: BubbleShooter3D-macOS
+          path: builds/macos/
+
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: BubbleShooter3D-Android-APK
+          path: builds/android/

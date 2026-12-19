@@ -8,6 +8,8 @@ on:
 jobs:
   export:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     container:
       image: barichello/godot-ci:4.3
     steps:
@@ -62,3 +64,13 @@ jobs:
         with:
           name: BubbleShooter3D-Android-APK
           path: builds/android/
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: Bubble Shooter 3D v1.0.${{ github.run_number }}
+          files: |
+            builds/windows/BubbleShooter3D.exe
+            builds/macos/BubbleShooter3D.zip
+            builds/android/BubbleShooter3D.apk

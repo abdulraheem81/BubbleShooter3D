@@ -33,6 +33,10 @@ var aim_angle: float = PI * 0.5
 var _launcher_pivot: Node3D
 var _aim_dots: Array[MeshInstance3D] = []
 var _next_preview: Bubble3D = null
+var _bg_rings: Array[MeshInstance3D] = []
+var _shake_time: float = 0.0
+var _shake_strength: float = 0.0
+var _cam_base_pos: Vector3 = Vector3(0, 0, 16.5)
 
 # UI references
 var _lbl_stage: Label
@@ -48,10 +52,62 @@ var _stage_select_panel: PanelContainer
 var _stage_grid: GridContainer
 
 func _ready() -> void:
+	_build_background_3d()
 	_build_launcher()
 	_build_aim_dots()
 	_build_ui()
 	load_stage(GameState.current_stage)
+
+func _build_background_3d() -> void:
+	var bg_fx := GPUParticles3D.new()
+	bg_fx.position = Vector3(0, -7.0, -6.0)
+	bg_fx.amount = 45
+	bg_fx.lifetime = 8.0
+	bg_fx.preprocess = 4.0
+
+	var pmat := ParticleProcessMaterial.new()
+	pmat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pmat.emission_box_extents = Vector3(7.0, 1.0, 2.0)
+	pmat.direction = Vector3(0, 1, 0)
+	pmat.spread = 12.0
+	pmat.initial_velocity_min = 1.2
+	pmat.initial_velocity_max = 2.4
+	pmat.gravity = Vector3.ZERO
+	pmat.scale_min = 0.06
+	pmat.scale_max = 0.16
+	pmat.color = Color(0.35, 0.75, 1.0, 0.55)
+	bg_fx.process_material = pmat
+
+	var orb := SphereMesh.new()
+	orb.radius = 0.5
+	orb.height = 1.0
+	var omat := StandardMaterial3D.new()
+	omat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	omat.albedo_color = Color(0.4, 0.8, 1.0, 0.45)
+	omat.emission_enabled = true
+	omat.emission = Color(0.3, 0.7, 1.0)
+	omat.emission_energy_multiplier = 1.5
+	orb.material = omat
+	bg_fx.draw_pass_1 = orb
+	add_child(bg_fx)
+
+	for i in range(3):
+		var ring := MeshInstance3D.new()
+		var torus := TorusMesh.new()
+		torus.inner_radius = 2.8 + i * 1.4
+		torus.outer_radius = 2.88 + i * 1.4
+		ring.mesh = torus
+		ring.position = Vector3(0, 0.5, -5.5 - i * 1.2)
+		ring.rotation_degrees = Vector3(25 + i * 15, i * 30, 0)
+		var rmat := StandardMaterial3D.new()
+		rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		rmat.albedo_color = Color(0.25, 0.65, 1.0, 0.16)
+		rmat.emission_enabled = true
+		rmat.emission = Color(0.25, 0.65, 1.0)
+		rmat.emission_energy_multiplier = 0.9
+		ring.material_override = rmat
+		add_child(ring)
+		_bg_rings.append(ring)
 
 func _build_launcher() -> void:
 	_launcher_pivot = Node3D.new()
@@ -143,6 +199,7 @@ func _build_ui() -> void:
 
 	# Win / Lose Overlay
 	_overlay_panel = PanelContainer.new()
+	_overlay_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.07, 0.11, 0.24, 0.94), Color(0.28, 0.78, 1.0, 0.9)))
 	_overlay_panel.set_anchors_preset(Control.PRESET_CENTER)
 	_overlay_panel.custom_minimum_size = Vector2(420, 260)
 	_overlay_panel.offset_left = -210
@@ -195,6 +252,7 @@ func _build_ui() -> void:
 
 	# Stage Select Overlay (30 stages)
 	_stage_select_panel = PanelContainer.new()
+	_stage_select_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.06, 0.09, 0.20, 0.96), Color(0.45, 0.65, 1.0, 0.9)))
 	_stage_select_panel.set_anchors_preset(Control.PRESET_CENTER)
 	_stage_select_panel.custom_minimum_size = Vector2(560, 620)
 	_stage_select_panel.offset_left = -280
@@ -232,9 +290,17 @@ func _show_stage_select() -> void:
 	for s in range(1, GameState.TOTAL_STAGES + 1):
 		var b := Button.new()
 		var unlocked := s <= GameState.unlocked_stage
+		var cleared := GameState.high_scores.has(s)
 		b.text = str(s) if unlocked else "🔒 " + str(s)
 		b.disabled = not unlocked
 		b.custom_minimum_size = Vector2(90, 56)
+		b.add_theme_font_size_override("font_size", 18)
+		if cleared:
+			_apply_button_style(b, Color(0.12, 0.45, 0.32), Color(0.25, 0.92, 0.55))
+		elif unlocked:
+			_apply_button_style(b, Color(0.14, 0.26, 0.52), Color(0.30, 0.78, 1.0))
+		else:
+			_apply_button_style(b, Color(0.12, 0.14, 0.22, 0.6), Color(0.25, 0.28, 0.40, 0.5))
 		var stage_idx := s
 		b.pressed.connect(func():
 			_stage_select_panel.visible = false
@@ -368,8 +434,20 @@ func _shoot() -> void:
 	current_bubble = null
 	fly_vel = Vector3(cos(aim_angle), sin(aim_angle), 0.0) * SHOOT_SPEED
 	AudioManager.play_shoot()
+	PopEffect.spawn(board_root, LAUNCHER_POS + Vector3(cos(aim_angle), sin(aim_angle), 0) * 0.8, Bubble3D.get_color_value(flying_bubble.color_index))
+	var tw := _launcher_pivot.create_tween()
+	tw.tween_property(_launcher_pivot, "scale", Vector3(1.18, 0.82, 1.18), 0.05)
+	tw.tween_property(_launcher_pivot, "scale", Vector3.ONE, 0.1)
 
 func _process(delta: float) -> void:
+	for i in range(_bg_rings.size()):
+		_bg_rings[i].rotate_y(delta * (0.18 + i * 0.08))
+		_bg_rings[i].rotate_x(delta * 0.07)
+	if _shake_time > 0.0:
+		_shake_time -= delta
+		camera.position = _cam_base_pos + Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * _shake_strength
+	else:
+		camera.position = _cam_base_pos
 	_update_aim_dots()
 	if flying_bubble != null:
 		_step_flying_bubble(delta)
@@ -401,11 +479,11 @@ func _step_flying_bubble(delta: float) -> void:
 		if flying_bubble.position.x >= WALL_X - BUBBLE_RADIUS:
 			flying_bubble.position.x = WALL_X - BUBBLE_RADIUS
 			fly_vel.x = -absf(fly_vel.x)
-			AudioManager.play_bounce()
+			_trigger_bounce_fx(flying_bubble.position + Vector3(BUBBLE_RADIUS, 0, 0))
 		elif flying_bubble.position.x <= -WALL_X + BUBBLE_RADIUS:
 			flying_bubble.position.x = -WALL_X + BUBBLE_RADIUS
 			fly_vel.x = absf(fly_vel.x)
-			AudioManager.play_bounce()
+			_trigger_bounce_fx(flying_bubble.position - Vector3(BUBBLE_RADIUS, 0, 0))
 
 		if flying_bubble.position.y >= TOP_Y - ceiling_offset * ROW_SPACING:
 			_snap_flying_bubble()
@@ -417,6 +495,31 @@ func _step_flying_bubble(delta: float) -> void:
 					if flying_bubble.position.distance_to(b.position) <= BUBBLE_RADIUS * 1.88:
 						_snap_flying_bubble()
 						return
+
+func _trigger_bounce_fx(impact_pos: Vector3) -> void:
+	AudioManager.play_bounce()
+	_shake_time = 0.08
+	_shake_strength = 0.08
+	if is_instance_valid(flying_bubble):
+		PopEffect.spawn(board_root, impact_pos, Bubble3D.get_color_value(flying_bubble.color_index))
+		var tw := flying_bubble.create_tween()
+		tw.tween_property(flying_bubble, "scale", Vector3(0.72, 1.28, 1.0), 0.05)
+		tw.tween_property(flying_bubble, "scale", Vector3.ONE, 0.08)
+
+func _spawn_score_popup(pos: Vector3, text: String, col: Color) -> void:
+	var lbl := Label3D.new()
+	lbl.text = text
+	lbl.font_size = 64
+	lbl.modulate = col
+	lbl.outline_modulate = Color(0, 0, 0, 0.9)
+	lbl.outline_size = 8
+	lbl.position = pos + Vector3(0, 0, 0.8)
+	board_root.add_child(lbl)
+	var tw := lbl.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(lbl, "position:y", lbl.position.y + 1.4, 0.65)
+	tw.tween_property(lbl, "modulate:a", 0.0, 0.65)
+	tw.chain().tween_callback(lbl.queue_free)
 
 func _snap_flying_bubble() -> void:
 	var best_r := 0
@@ -460,7 +563,12 @@ func _resolve_matches(placed: Bubble3D) -> void:
 				PopEffect.spawn(board_root, b.position, Bubble3D.get_color_value(b.color_index))
 				b.pop_animate()
 				grid[cell.x][cell.y] = null
-		score += matched.size() * 10 * combo_count
+		var gained := matched.size() * 10 * combo_count
+		score += gained
+		_shake_time = 0.14
+		_shake_strength = minf(0.12 + combo_count * 0.04, 0.32)
+		var popup_txt := "+%d" % gained if combo_count == 1 else "+%d  COMBO x%d!" % [gained, combo_count]
+		_spawn_score_popup(placed.position, popup_txt, Bubble3D.get_color_value(placed.color_index))
 		_drop_floating_bubbles()
 	else:
 		combo_count = 0
@@ -574,6 +682,31 @@ func _show_overlay(title: String, sub: String, show_next: bool) -> void:
 	_overlay_sub.text = sub
 	_btn_next.visible = show_next
 	_overlay_panel.visible = true
+
+func _make_panel_style(bg: Color, border: Color) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.border_color = border
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(18)
+	sb.set_content_margin_all(20)
+	sb.shadow_color = Color(0, 0, 0, 0.55)
+	sb.shadow_size = 14
+	return sb
+
+func _apply_button_style(btn: Button, bg: Color, border: Color) -> void:
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = bg
+	normal.border_color = border
+	normal.set_border_width_all(2)
+	normal.set_corner_radius_all(12)
+	var hover := normal.duplicate() as StyleBoxFlat
+	hover.bg_color = bg.lightened(0.18)
+	var pressed := normal.duplicate() as StyleBoxFlat
+	pressed.bg_color = bg.darkened(0.15)
+	btn.add_theme_stylebox_override("normal", normal)
+	btn.add_theme_stylebox_override("hover", hover)
+	btn.add_theme_stylebox_override("pressed", pressed)
 
 func _update_hud() -> void:
 	_lbl_score.text = "Score: %d" % score

@@ -34,15 +34,21 @@ func _build_visual() -> void:
 
 	var mat := StandardMaterial3D.new()
 	var c := get_color_value(color_index)
-	mat.albedo_color = c
-	mat.metallic = 0.25
-	mat.roughness = 0.15
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(c.r, c.g, c.b, 0.72)
+	mat.metallic = 0.05
+	mat.roughness = 0.04
 	mat.clearcoat_enabled = true
-	mat.clearcoat = 0.85
-	mat.clearcoat_roughness = 0.1
+	mat.clearcoat = 1.0
+	mat.clearcoat_roughness = 0.03
+	mat.rim_enabled = true
+	mat.rim = 0.65
+	mat.rim_tint = 0.5
+	mat.refraction_enabled = true
+	mat.refraction_scale = 0.04
 	mat.emission_enabled = true
-	mat.emission = c * 0.22
-	mat.emission_energy_multiplier = 1.2
+	mat.emission = c * 0.18
+	mat.emission_energy_multiplier = 1.1
 	_mesh_instance.material_override = mat
 	add_child(_mesh_instance)
 
@@ -51,8 +57,8 @@ func set_color_index(idx: int) -> void:
 	if _mesh_instance and _mesh_instance.material_override is StandardMaterial3D:
 		var mat := _mesh_instance.material_override as StandardMaterial3D
 		var c := get_color_value(idx)
-		mat.albedo_color = c
-		mat.emission = c * 0.22
+		mat.albedo_color = Color(c.r, c.g, c.b, 0.72)
+		mat.emission = c * 0.18
 
 static func get_color_value(idx: int) -> Color:
 	return COLORS[clampi(idx, 0, COLORS.size() - 1)]

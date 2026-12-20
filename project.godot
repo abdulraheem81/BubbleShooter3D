@@ -25,7 +25,7 @@ GameState="*res://scripts/game_state.gd"
 window/size/viewport_width=720
 window/size/viewport_height=1080
 window/stretch/mode="canvas_items"
-window/stretch/aspect="keep"
+window/stretch/aspect="expand"
 
 [rendering]
 

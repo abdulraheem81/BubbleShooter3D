@@ -2,3 +2,6 @@
 builds/
 *.import
 export_credentials.cfg
+
+_backup_before_visual_upgrade/
+.DS_Store

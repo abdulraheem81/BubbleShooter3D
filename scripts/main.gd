@@ -144,6 +144,31 @@ func _build_launcher() -> void:
 	barrel.material_override = mat
 	_launcher_pivot.add_child(barrel)
 
+	# 3D Swap Pedestal on bottom-left
+	var pedestal := MeshInstance3D.new()
+	var pcyl := CylinderMesh.new()
+	pcyl.top_radius = 0.55
+	pcyl.bottom_radius = 0.68
+	pcyl.height = 0.22
+	pedestal.mesh = pcyl
+	pedestal.position = Vector3(-3.4, -6.28, 0.0)
+	var pmat := StandardMaterial3D.new()
+	pmat.albedo_color = Color(0.15, 0.25, 0.48)
+	pmat.metallic = 0.85
+	pmat.roughness = 0.2
+	pmat.emission_enabled = true
+	pmat.emission = Color(0.2, 0.65, 1.0)
+	pmat.emission_energy_multiplier = 0.7
+	pedestal.material_override = pmat
+	board_root.add_child(pedestal)
+
+	var swap_lbl := Label3D.new()
+	swap_lbl.text = "NEXT"
+	swap_lbl.font_size = 28
+	swap_lbl.modulate = Color(0.65, 0.9, 1.0)
+	swap_lbl.position = Vector3(-3.4, -6.58, 0.4)
+	board_root.add_child(swap_lbl)
+
 func _build_aim_dots() -> void:
 	for i in range(18):
 		var dot := MeshInstance3D.new()
@@ -161,41 +186,51 @@ func _build_aim_dots() -> void:
 		_aim_dots.append(dot)
 
 func _build_ui() -> void:
-	# Top HUD
+	# Top Glassmorphic HUD Bar
+	var hud_panel := PanelContainer.new()
+	hud_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.06, 0.10, 0.22, 0.88), Color(0.25, 0.72, 1.0, 0.75)))
+	hud_panel.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	hud_panel.offset_left = 14
+	hud_panel.offset_right = -14
+	hud_panel.offset_top = 10
+	hud_panel.offset_bottom = 76
+	ui_layer.add_child(hud_panel)
+
 	var top_bar := HBoxContainer.new()
-	top_bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	top_bar.offset_left = 16
-	top_bar.offset_right = -16
-	top_bar.offset_top = 14
-	top_bar.offset_bottom = 68
-	top_bar.add_theme_constant_override("separation", 12)
-	ui_layer.add_child(top_bar)
+	top_bar.add_theme_constant_override("separation", 10)
+	hud_panel.add_child(top_bar)
 
 	_lbl_stage = Label.new()
 	_lbl_stage.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_lbl_stage.add_theme_font_size_override("font_size", 22)
+	_lbl_stage.add_theme_font_size_override("font_size", 20)
+	_lbl_stage.modulate = Color(0.85, 0.95, 1.0)
 	top_bar.add_child(_lbl_stage)
 
 	_lbl_score = Label.new()
-	_lbl_score.add_theme_font_size_override("font_size", 22)
+	_lbl_score.add_theme_font_size_override("font_size", 21)
+	_lbl_score.modulate = Color(1.0, 0.85, 0.25)
 	top_bar.add_child(_lbl_score)
 
 	_lbl_drop = Label.new()
 	_lbl_drop.add_theme_font_size_override("font_size", 18)
+	_lbl_drop.modulate = Color(0.4, 0.9, 1.0)
 	top_bar.add_child(_lbl_drop)
 
 	var btn_stages := Button.new()
 	btn_stages.text = "Stages"
+	_apply_button_style(btn_stages, Color(0.14, 0.28, 0.55), Color(0.35, 0.78, 1.0))
 	btn_stages.pressed.connect(_show_stage_select)
 	top_bar.add_child(btn_stages)
 
 	var btn_restart := Button.new()
 	btn_restart.text = "Restart"
+	_apply_button_style(btn_restart, Color(0.18, 0.22, 0.42), Color(0.5, 0.65, 1.0))
 	btn_restart.pressed.connect(func(): load_stage(GameState.current_stage))
 	top_bar.add_child(btn_restart)
 
 	_btn_mute = Button.new()
 	_btn_mute.text = "Mute" if not GameState.muted else "Unmute"
+	_apply_button_style(_btn_mute, Color(0.22, 0.18, 0.42), Color(0.65, 0.45, 1.0))
 	_btn_mute.pressed.connect(func():
 		var m := AudioManager.toggle_mute()
 		_btn_mute.text = "Unmute" if m else "Mute"
@@ -529,6 +564,28 @@ func _trigger_bounce_fx(impact_pos: Vector3) -> void:
 		tw.tween_property(flying_bubble, "scale", Vector3(0.72, 1.28, 1.0), 0.05)
 		tw.tween_property(flying_bubble, "scale", Vector3.ONE, 0.08)
 
+func _spawn_shockwave(pos: Vector3, col: Color) -> void:
+	var ring := MeshInstance3D.new()
+	var torus := TorusMesh.new()
+	torus.inner_radius = 0.45
+	torus.outer_radius = 0.58
+	ring.mesh = torus
+	ring.position = pos
+	ring.rotation_degrees.x = 90.0
+	var mat := StandardMaterial3D.new()
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(col.r, col.g, col.b, 0.85)
+	mat.emission_enabled = true
+	mat.emission = col
+	mat.emission_energy_multiplier = 2.5
+	ring.material_override = mat
+	board_root.add_child(ring)
+	var tw := ring.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(ring, "scale", Vector3.ONE * 4.2, 0.35)
+	tw.tween_property(mat, "albedo_color:a", 0.0, 0.35)
+	tw.chain().tween_callback(ring.queue_free)
+
 func _spawn_score_popup(pos: Vector3, text: String, col: Color) -> void:
 	var lbl := Label3D.new()
 	lbl.text = text
@@ -592,6 +649,7 @@ func _resolve_matches(placed: Bubble3D) -> void:
 		_shake_strength = minf(0.12 + combo_count * 0.04, 0.32)
 		var popup_txt := "+%d" % gained if combo_count == 1 else "+%d  COMBO x%d!" % [gained, combo_count]
 		_spawn_score_popup(placed.position, popup_txt, Bubble3D.get_color_value(placed.color_index))
+		_spawn_shockwave(placed.position, Bubble3D.get_color_value(placed.color_index))
 		_drop_floating_bubbles()
 	else:
 		combo_count = 0

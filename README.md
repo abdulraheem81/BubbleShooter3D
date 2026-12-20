@@ -146,6 +146,12 @@ Every push to `main` runs the **Build Bubble Shooter 3D** workflow:
 2. **Package macOS DMG** (macOS runner): ad-hoc signs the app and wraps it in a DMG with an Applications shortcut.
 3. **Publish GitHub Release**: attaches the `.exe`, `.dmg`, Linux `.tar.gz` and `.apk` to a release tagged `v1.0.<run number>`.
 
+## Ads (Android) and signing
+
+- Unity Ads: a rewarded "watch ad to continue" on game over and an interstitial every 3rd stage clear. Set `GAME_ID_ANDROID` and `TEST_MODE` in `scripts/ads_manager.gd`; create placements `Rewarded_Android` and `Interstitial_Android` in the Unity Dashboard. Ads are disabled on desktop.
+- The plugin in `android_plugin/` is built by CI and bundled into the APK.
+- Release-signed APK: add the secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD` and `ANDROID_KEY_ALIAS`; otherwise CI produces a debug-signed APK.
+
 ## More screenshots
 
 <p align="center">

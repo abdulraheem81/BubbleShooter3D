@@ -8,7 +8,7 @@ extends Node
 const GAME_ID_ANDROID := "800545271"
 ## Keep true while testing: Unity serves test ads and you can't be paid for clicks.
 ## Set to false only for the version you publish.
-const TEST_MODE := false
+const TEST_MODE := true
 
 const REWARDED := "BP_Rewarded_Android"
 const INTERSTITIAL := "BP_Interstitial_Android"

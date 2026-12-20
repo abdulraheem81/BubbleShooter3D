@@ -26,6 +26,8 @@ var _plugin: Object = null
 var _initialized := false
 var _loaded := {}
 var _showing := ""
+var _banner_wanted := false
+var _banner_on := false
 
 func _ready() -> void:
 	if GAME_ID_ANDROID.is_empty() or not Engine.has_singleton("UnityAdsGodot"):
@@ -37,6 +39,7 @@ func _ready() -> void:
 	_plugin.connect("ad_load_failed", _on_ad_load_failed)
 	_plugin.connect("ad_completed", _on_ad_completed)
 	_plugin.connect("ad_show_failed", _on_ad_show_failed)
+	_plugin.connect("banner_failed", _on_banner_failed)
 	if GameState.ads_consent < 0:
 		GameState.ads_consent = 1
 		GameState.save_progress()
@@ -82,9 +85,27 @@ func show_interstitial() -> void:
 		return
 	_show(INTERSTITIAL)
 
+## Ask for the bottom banner on menu/result screens; off during play.
+func set_banner_visible(visible: bool) -> void:
+	_banner_wanted = visible
+	_apply_banner()
+
+func _apply_banner() -> void:
+	if _plugin == null or not _initialized:
+		return
+	var on := _banner_wanted and _showing.is_empty()
+	if on != _banner_on:
+		_banner_on = on
+		_plugin.setBannerVisible(on)
+
+func _on_banner_failed(_placement: String, message: String) -> void:
+	# Unity keeps retrying on its own refresh cycle; just log it.
+	push_warning("Unity Ads banner failed: " + message)
+
 func _show(placement: String) -> void:
 	_showing = placement
 	_loaded[placement] = false
+	_apply_banner()
 	_plugin.show(placement)
 
 func _load(placement: String) -> void:
@@ -95,6 +116,8 @@ func _on_initialized() -> void:
 	_initialized = true
 	_load(REWARDED)
 	_load(INTERSTITIAL)
+	_plugin.loadBanner(BANNER)
+	_apply_banner()
 
 func _on_initialization_failed(message: String) -> void:
 	push_warning("Unity Ads init failed: " + message)
@@ -115,6 +138,7 @@ func _on_ad_show_failed(placement: String, message: String) -> void:
 
 func _finish(placement: String, completed: bool) -> void:
 	_showing = ""
+	_apply_banner()
 	if placement == REWARDED:
 		rewarded_finished.emit(completed)
 	else:

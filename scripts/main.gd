@@ -1076,6 +1076,7 @@ func _detach_flight_fx(b: Bubble3D) -> void:
 #  FRAME UPDATE
 # =====================================================================
 func _process(delta: float) -> void:
+	Ads.set_banner_visible(game_over or stage_cleared or _stage_select_root.visible or _overlay_root.visible)
 	_time += delta
 	_update_background_motion(delta)
 	_update_camera(delta)

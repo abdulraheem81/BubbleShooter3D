@@ -16,6 +16,7 @@ var grid_col: int = -1
 var is_falling: bool = false
 var fall_velocity: Vector3 = Vector3.ZERO
 var _mesh_instance: MeshInstance3D
+var _core_instance: MeshInstance3D
 var _base_scale: Vector3 = Vector3.ONE
 var _bob_offset: float = 0.0
 
@@ -35,30 +36,53 @@ func _build_visual() -> void:
 	var mat := StandardMaterial3D.new()
 	var c := get_color_value(color_index)
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color = Color(c.r, c.g, c.b, 0.72)
-	mat.metallic = 0.05
-	mat.roughness = 0.04
+	mat.albedo_color = Color(c.r, c.g, c.b, 0.52)
+	mat.metallic = 0.12
+	mat.roughness = 0.02
 	mat.clearcoat_enabled = true
 	mat.clearcoat = 1.0
-	mat.clearcoat_roughness = 0.03
+	mat.clearcoat_roughness = 0.02
 	mat.rim_enabled = true
-	mat.rim = 0.65
-	mat.rim_tint = 0.5
+	mat.rim = 0.9
+	mat.rim_tint = 0.75
 	mat.refraction_enabled = true
-	mat.refraction_scale = 0.04
+	mat.refraction_scale = 0.08
 	mat.emission_enabled = true
-	mat.emission = c * 0.18
-	mat.emission_energy_multiplier = 1.1
+	mat.emission = c * 0.15
+	mat.emission_energy_multiplier = 1.0
 	_mesh_instance.material_override = mat
 	add_child(_mesh_instance)
+
+	# Inner glowing crystal core for realistic glass-marble depth
+	_core_instance = MeshInstance3D.new()
+	var core_sphere := SphereMesh.new()
+	core_sphere.radius = 0.24
+	core_sphere.height = 0.48
+	core_sphere.radial_segments = 16
+	core_sphere.rings = 12
+	_core_instance.mesh = core_sphere
+	var core_mat := StandardMaterial3D.new()
+	core_mat.albedo_color = c.lightened(0.25)
+	core_mat.metallic = 0.45
+	core_mat.roughness = 0.15
+	core_mat.emission_enabled = true
+	core_mat.emission = c
+	core_mat.emission_energy_multiplier = 1.8
+	_core_instance.material_override = core_mat
+	add_child(_core_instance)
 
 func set_color_index(idx: int) -> void:
 	color_index = idx
 	if _mesh_instance and _mesh_instance.material_override is StandardMaterial3D:
 		var mat := _mesh_instance.material_override as StandardMaterial3D
 		var c := get_color_value(idx)
-		mat.albedo_color = Color(c.r, c.g, c.b, 0.72)
-		mat.emission = c * 0.18
+		mat.albedo_color = Color(c.r, c.g, c.b, 0.52)
+		mat.emission = c * 0.15
+	if _core_instance and _core_instance.material_override is StandardMaterial3D:
+		var cmat := _core_instance.material_override as StandardMaterial3D
+		var c := get_color_value(idx)
+		cmat.albedo_color = c.lightened(0.25)
+		cmat.emission = c
 
 static func get_color_value(idx: int) -> Color:
 	return COLORS[clampi(idx, 0, COLORS.size() - 1)]

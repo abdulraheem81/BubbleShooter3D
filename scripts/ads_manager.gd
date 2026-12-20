@@ -8,10 +8,11 @@ extends Node
 const GAME_ID_ANDROID := "800545271"
 ## Keep true while testing: Unity serves test ads and you can't be paid for clicks.
 ## Set to false only for the version you publish.
-const TEST_MODE := true
+const TEST_MODE := false
 
-const REWARDED := "Rewarded_Android"
-const INTERSTITIAL := "Interstitial_Android"
+const REWARDED := "BP_Rewarded_Android"
+const INTERSTITIAL := "BP_Interstitial_Android"
+const BANNER := "BP_Banner_Android"
 const RETRY_DELAY := 20.0
 
 signal rewarded_finished(completed: bool)
@@ -36,15 +37,17 @@ func _ready() -> void:
 	_plugin.connect("ad_load_failed", _on_ad_load_failed)
 	_plugin.connect("ad_completed", _on_ad_completed)
 	_plugin.connect("ad_show_failed", _on_ad_show_failed)
-	if GameState.ads_consent >= 0:
-		apply_consent(GameState.ads_consent == 1)
+	if GameState.ads_consent < 0:
+		GameState.ads_consent = 1
+		GameState.save_progress()
+	apply_consent(GameState.ads_consent == 1)
 	_plugin.initialize(GAME_ID_ANDROID, TEST_MODE)
 
 func is_available() -> bool:
 	return _plugin != null
 
 func needs_consent() -> bool:
-	return _plugin != null and GameState.ads_consent < 0
+	return false
 
 func set_consent(personalized: bool) -> void:
 	GameState.ads_consent = 1 if personalized else 0

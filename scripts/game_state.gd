@@ -7,6 +7,7 @@ var current_stage: int = 1
 var unlocked_stage: int = 1
 var high_scores: Dictionary = {}
 var muted: bool = false
+var ads_consent: int = -1 # -1 not asked, 0 non-personalised, 1 personalised
 
 func _ready() -> void:
 	load_progress()
@@ -24,6 +25,7 @@ func save_progress() -> void:
 	cfg.set_value("progress", "unlocked_stage", unlocked_stage)
 	cfg.set_value("progress", "high_scores", high_scores)
 	cfg.set_value("audio", "muted", muted)
+	cfg.set_value("ads", "consent", ads_consent)
 	cfg.save(SAVE_PATH)
 
 func load_progress() -> void:
@@ -32,3 +34,4 @@ func load_progress() -> void:
 		unlocked_stage = cfg.get_value("progress", "unlocked_stage", 1)
 		high_scores = cfg.get_value("progress", "high_scores", {})
 		muted = cfg.get_value("audio", "muted", false)
+		ads_consent = cfg.get_value("ads", "consent", -1)

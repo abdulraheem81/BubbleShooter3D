@@ -1,0 +1,119 @@
+extends Node
+## Unity Ads wrapper (autoload "Ads").
+## On Android it talks to the UnityAdsGodot plugin; everywhere else (desktop,
+## editor, missing plugin, no Game ID) every call is a safe no-op.
+
+## Your Unity Game ID for Android (Unity Dashboard → Monetization → Ad Units).
+## Ads stay off while this is empty.
+const GAME_ID_ANDROID := ""
+## Keep true while testing: Unity serves test ads and you can't be paid for clicks.
+## Set to false only for the version you publish.
+const TEST_MODE := true
+
+const REWARDED := "Rewarded_Android"
+const INTERSTITIAL := "Interstitial_Android"
+const RETRY_DELAY := 20.0
+
+signal rewarded_finished(completed: bool)
+signal interstitial_finished
+
+## Debug only: pretend a rewarded ad is ready and was watched (for testing the
+## continue flow on desktop). Never ships enabled: ignored in release builds.
+var debug_fake_rewarded := false
+
+var _plugin: Object = null
+var _initialized := false
+var _loaded := {}
+var _showing := ""
+
+func _ready() -> void:
+	if GAME_ID_ANDROID.is_empty() or not Engine.has_singleton("UnityAdsGodot"):
+		return
+	_plugin = Engine.get_singleton("UnityAdsGodot")
+	_plugin.connect("initialized", _on_initialized)
+	_plugin.connect("initialization_failed", _on_initialization_failed)
+	_plugin.connect("ad_loaded", _on_ad_loaded)
+	_plugin.connect("ad_load_failed", _on_ad_load_failed)
+	_plugin.connect("ad_completed", _on_ad_completed)
+	_plugin.connect("ad_show_failed", _on_ad_show_failed)
+	if GameState.ads_consent >= 0:
+		apply_consent(GameState.ads_consent == 1)
+	_plugin.initialize(GAME_ID_ANDROID, TEST_MODE)
+
+func is_available() -> bool:
+	return _plugin != null
+
+func needs_consent() -> bool:
+	return _plugin != null and GameState.ads_consent < 0
+
+func set_consent(personalized: bool) -> void:
+	GameState.ads_consent = 1 if personalized else 0
+	GameState.save_progress()
+	apply_consent(personalized)
+
+func apply_consent(personalized: bool) -> void:
+	if _plugin:
+		_plugin.setGdprConsent(personalized)
+		_plugin.setPrivacyConsent(personalized)
+
+func is_rewarded_ready() -> bool:
+	if debug_fake_rewarded and OS.is_debug_build():
+		return true
+	return _initialized and _loaded.get(REWARDED, false) and _showing.is_empty()
+
+func is_interstitial_ready() -> bool:
+	return _initialized and _loaded.get(INTERSTITIAL, false) and _showing.is_empty()
+
+func show_rewarded() -> void:
+	if debug_fake_rewarded and OS.is_debug_build() and _plugin == null:
+		rewarded_finished.emit.call_deferred(true)
+		return
+	if not is_rewarded_ready():
+		rewarded_finished.emit.call_deferred(false)
+		return
+	_show(REWARDED)
+
+func show_interstitial() -> void:
+	if not is_interstitial_ready():
+		interstitial_finished.emit.call_deferred()
+		return
+	_show(INTERSTITIAL)
+
+func _show(placement: String) -> void:
+	_showing = placement
+	_loaded[placement] = false
+	_plugin.show(placement)
+
+func _load(placement: String) -> void:
+	if _plugin and _initialized:
+		_plugin.load(placement)
+
+func _on_initialized() -> void:
+	_initialized = true
+	_load(REWARDED)
+	_load(INTERSTITIAL)
+
+func _on_initialization_failed(message: String) -> void:
+	push_warning("Unity Ads init failed: " + message)
+
+func _on_ad_loaded(placement: String) -> void:
+	_loaded[placement] = true
+
+func _on_ad_load_failed(placement: String, message: String) -> void:
+	push_warning("Unity Ads load failed (%s): %s" % [placement, message])
+	get_tree().create_timer(RETRY_DELAY).timeout.connect(func(): _load(placement))
+
+func _on_ad_completed(placement: String, completed: bool) -> void:
+	_finish(placement, completed)
+
+func _on_ad_show_failed(placement: String, message: String) -> void:
+	push_warning("Unity Ads show failed (%s): %s" % [placement, message])
+	_finish(placement, false)
+
+func _finish(placement: String, completed: bool) -> void:
+	_showing = ""
+	if placement == REWARDED:
+		rewarded_finished.emit(completed)
+	else:
+		interstitial_finished.emit()
+	_load(placement)

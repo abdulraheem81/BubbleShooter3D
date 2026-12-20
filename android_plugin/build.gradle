@@ -1,0 +1,26 @@
+// Godot 4.3 Android plugin (v2) wrapping the Unity Ads SDK.
+// Built in CI: `gradle -p android_plugin assembleRelease`
+// -> build/outputs/aar/UnityAdsGodot-release.aar, copied to addons/unity_ads/bin/.
+plugins {
+    id 'com.android.library' version '8.2.2'
+}
+
+android {
+    namespace 'com.bubbleshooter3d.unityads'
+    compileSdk 34
+
+    defaultConfig {
+        minSdk 21
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    // Provided at runtime by the Godot export and by _get_android_dependencies()
+    compileOnly 'org.godotengine:godot:4.3.0.stable'
+    compileOnly 'com.unity3d.ads:unity-ads:4.12.4'
+}

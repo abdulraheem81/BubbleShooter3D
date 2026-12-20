@@ -1,0 +1,2 @@
+# Built by CI from android_plugin/ (see .github/workflows/build.yml)
+*.aar

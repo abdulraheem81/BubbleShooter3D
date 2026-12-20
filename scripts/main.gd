@@ -91,6 +91,10 @@ var _display_score: float = 0.0
 var _time: float = 0.0
 var _plate_pulse: float = 0.0
 var _mascot: Mascot
+var _continue_used: bool = false
+var _clears_since_ad: int = 0
+var _btn_continue: Button
+var _consent_root: Control
 # Background motion: spring-loaded offset shoved by hits, plus a slow drift
 var _bg_offset: Vector2 = Vector2.ZERO
 var _bg_vel: Vector2 = Vector2.ZERO
@@ -137,6 +141,8 @@ func _ready() -> void:
 	_fit_camera()
 	load_stage(GameState.current_stage)
 	_prewarm_fx()
+	if Ads.needs_consent():
+		_show_consent_prompt()
 
 ## Spawn every effect once, hidden behind the back plate, so shader
 ## pipelines compile during the stage intro instead of on the first pop.
@@ -766,6 +772,13 @@ func _build_ui() -> void:
 	var spacer := Control.new()
 	spacer.custom_minimum_size = Vector2(0, 6)
 	vbox.add_child(spacer)
+	_btn_continue = _button("▶  WATCH AD TO CONTINUE", Vector2(0, 58), 21)
+	_btn_continue.add_theme_stylebox_override("normal", _style(Color(0.42, 0.3, 0.06, 0.95), Color(1.0, 0.82, 0.3, 0.95), 14, 2, Color(1.0, 0.8, 0.3, 0.35), 10))
+	_btn_continue.add_theme_stylebox_override("hover", _style(Color(0.55, 0.4, 0.08, 0.98), Color(1.0, 0.9, 0.5, 1.0), 14, 2, Color(1.0, 0.8, 0.3, 0.55), 16))
+	_btn_continue.visible = false
+	_btn_continue.pressed.connect(_on_continue_pressed)
+	vbox.add_child(_btn_continue)
+
 	var hbox := HBoxContainer.new()
 	hbox.alignment = BoxContainer.ALIGNMENT_CENTER
 	hbox.add_theme_constant_override("separation", 14)
@@ -773,10 +786,7 @@ func _build_ui() -> void:
 	_btn_next = _button("NEXT  ▶", Vector2(140, 52), 20)
 	_btn_next.add_theme_stylebox_override("normal", _style(Color(0.1, 0.42, 0.3, 0.95), Color(0.35, 1.0, 0.6, 0.9), 14, 2, Color(0.2, 1.0, 0.5, 0.3), 8))
 	_btn_next.add_theme_stylebox_override("hover", _style(Color(0.14, 0.55, 0.38, 0.98), Color(0.5, 1.0, 0.7, 1.0), 14, 2, Color(0.2, 1.0, 0.5, 0.5), 14))
-	_btn_next.pressed.connect(func():
-		var next_s := mini(GameState.current_stage + 1, GameState.TOTAL_STAGES)
-		load_stage(next_s)
-	)
+	_btn_next.pressed.connect(_on_next_pressed)
 	hbox.add_child(_btn_next)
 	_btn_retry = _button("RETRY", Vector2(120, 52), 20)
 	_btn_retry.pressed.connect(func(): load_stage(GameState.current_stage))
@@ -883,6 +893,7 @@ func load_stage(stage_num: int) -> void:
 	_display_score = 0.0
 	combo_count = 0
 	_danger = 0.0
+	_continue_used = false
 	if _mascot:
 		_mascot.reset()
 
@@ -971,6 +982,8 @@ func grid_to_world(r: int, c: int) -> Vector3:
 # =====================================================================
 func _unhandled_input(event: InputEvent) -> void:
 	if game_over or stage_cleared or _stage_select_root.visible or _overlay_root.visible:
+		return
+	if is_instance_valid(_consent_root):
 		return
 	if event is InputEventMouseMotion:
 		_update_aim(event.position)
@@ -1509,6 +1522,16 @@ func _trigger_game_over() -> void:
 	_add_shake(0.5, 0.3)
 	_screen_flash = 0.35
 	_postfx_mat.set_shader_parameter("flash_color", Color(1.0, 0.1, 0.15))
+	if _can_offer_continue():
+		# Keep the board so the player can continue after a rewarded ad
+		for r in range(grid.size()):
+			for c in range(grid[r].size()):
+				var b: Bubble3D = grid[r][c]
+				if is_instance_valid(b):
+					b.flash(0.6)
+					b.impact(Vector3(randf_range(-1, 1), randf_range(-1, 1), 0).normalized(), 0.1)
+		get_tree().create_timer(0.8).timeout.connect(func(): _show_overlay("GAME OVER", "The bubbles reached the danger line", false, 0))
+		return
 	for r in range(grid.size()):
 		for c in range(grid[r].size()):
 			var b: Bubble3D = grid[r][c]
@@ -1522,6 +1545,7 @@ func _trigger_game_over() -> void:
 
 func _trigger_stage_clear() -> void:
 	stage_cleared = true
+	_clears_since_ad += 1
 	var prev_best: int = GameState.high_scores.get(GameState.current_stage, 0)
 	GameState.unlock_next_stage(GameState.current_stage, score)
 	AudioManager.play_win()
@@ -1558,6 +1582,7 @@ func _show_overlay(title: String, sub: String, show_next: bool, stars: int) -> v
 	_overlay_sub.text = sub
 	_overlay_best.text = ""
 	_btn_next.visible = show_next
+	_btn_continue.visible = (not win) and game_over and _can_offer_continue()
 	_overlay_stars[0].get_parent().visible = win
 	_pop_in(_overlay_root)
 	await get_tree().process_frame
@@ -1577,6 +1602,99 @@ func _show_overlay(title: String, sub: String, show_next: bool, stars: int) -> v
 		stw.tween_property(st, "scale", Vector2.ONE, 0.12)
 		if lit:
 			stw.tween_callback(func(): AudioManager.play_bounce())
+
+# =====================================================================
+#  ADS (Unity Ads via the Ads autoload; no-ops on desktop)
+# =====================================================================
+func _can_offer_continue() -> bool:
+	return not _continue_used and Ads.is_rewarded_ready()
+
+func _on_continue_pressed() -> void:
+	_btn_continue.disabled = true
+	Ads.show_rewarded()
+	var completed: bool = await Ads.rewarded_finished
+	_btn_continue.disabled = false
+	if completed:
+		_revive()
+
+## Second chance: clear the rows closest to the danger line and reset the drop counter.
+func _revive() -> void:
+	_continue_used = true
+	game_over = false
+	_overlay_root.visible = false
+	_postfx_mat.set_shader_parameter("flash_color", Color(1.0, 0.95, 0.8))
+	_screen_flash = 0.3
+	var limit := DANGER_Y + ROW_SPACING * 2.6
+	var cleared := 0
+	for r in range(grid.size()):
+		for c in range(grid[r].size()):
+			var b: Bubble3D = grid[r][c]
+			if is_instance_valid(b) and grid_to_world(r, c).y <= limit:
+				b.pop_animate(cleared * 0.03, 0.6)
+				grid[r][c] = null
+				cleared += 1
+	_drop_floating_bubbles()
+	shots_taken = 0
+	_grid_version += 1
+	_mascot.reset()
+	_mascot.react_pop(cleared, 2, Color(1.0, 0.85, 0.4))
+	PopEffect.flash_light(board_root, Vector3(0, DANGER_Y + 1.5, 1.5), Color(1.0, 0.85, 0.5), 7.0, 0.8, 10.0)
+	_bg_ripple(Vector3(0, DANGER_Y + 1.5, 0), Color(1.0, 0.85, 0.4), 1.6)
+	AudioManager.play_win()
+	_update_hud()
+	_check_win_lose()
+	if not game_over and not stage_cleared and not is_instance_valid(current_bubble):
+		_spawn_loaded_bubble()
+
+func _on_next_pressed() -> void:
+	var next_s := mini(GameState.current_stage + 1, GameState.TOTAL_STAGES)
+	if _clears_since_ad >= 3 and Ads.is_interstitial_ready():
+		_clears_since_ad = 0
+		Ads.show_interstitial()
+		await Ads.interstitial_finished
+	load_stage(next_s)
+
+func _show_consent_prompt() -> void:
+	_consent_root = Control.new()
+	_full_rect(_consent_root)
+	_ui_root.add_child(_consent_root)
+	var dim := ColorRect.new()
+	_full_rect(dim)
+	dim.color = Color(0.0, 0.01, 0.04, 0.7)
+	_consent_root.add_child(dim)
+	var center := CenterContainer.new()
+	_full_rect(center)
+	_consent_root.add_child(center)
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(500, 0)
+	var st := _style(Color(0.04, 0.07, 0.16, 0.96), Color(0.35, 0.8, 1.0, 0.9), 24, 3, Color(0.2, 0.6, 1.0, 0.35), 24)
+	st.set_content_margin_all(28)
+	card.add_theme_stylebox_override("panel", st)
+	center.add_child(card)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 14)
+	card.add_child(v)
+	v.add_child(_label("Support Bubble Shooter 3D", 28, C_GOLD, HORIZONTAL_ALIGNMENT_CENTER))
+	var body := _label("This game is free and shows a few ads from Unity Ads.\nMay our ad partner use data from your device to show ads that are more relevant to you? You can still play either way.", 17, Color(0.85, 0.92, 1.0), HORIZONTAL_ALIGNMENT_CENTER)
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.custom_minimum_size = Vector2(440, 0)
+	v.add_child(body)
+	var h := HBoxContainer.new()
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.add_theme_constant_override("separation", 12)
+	v.add_child(h)
+	var yes := _button("YES, PERSONALISE", Vector2(210, 52), 17)
+	var no := _button("NO THANKS", Vector2(170, 52), 17)
+	h.add_child(yes)
+	h.add_child(no)
+	yes.pressed.connect(_on_consent_chosen.bind(true))
+	no.pressed.connect(_on_consent_chosen.bind(false))
+	_pop_in(_consent_root)
+
+func _on_consent_chosen(personalized: bool) -> void:
+	Ads.set_consent(personalized)
+	if is_instance_valid(_consent_root):
+		_consent_root.queue_free()
 
 func _show_combo(n: int, col: Color) -> void:
 	_combo_label.text = "COMBO ×%d" % n

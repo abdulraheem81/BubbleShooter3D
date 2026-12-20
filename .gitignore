@@ -8,3 +8,9 @@ _backup_before_visual_upgrade/
 _keys/
 *.keystore
 *.jks
+
+# Godot Android build template (installed by CI)
+android/
+# Android plugin build output
+android_plugin/build/
+android_plugin/.gradle/

@@ -2,12 +2,41 @@ name: Build Bubble Shooter 3D
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, unity-ads ]
   workflow_dispatch:
 
 jobs:
+  android-plugin:
+    name: Build Unity Ads Android plugin
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.5"
+
+      - name: Build AAR
+        run: gradle -p android_plugin assembleRelease --no-daemon
+
+      - name: Upload AAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: UnityAdsGodot-aar
+          path: android_plugin/build/outputs/aar/UnityAdsGodot-release.aar
+          retention-days: 3
+
   export:
     name: Export (Windows, macOS, Linux, Android)
+    needs: android-plugin
     runs-on: ubuntu-latest
     container:
       image: barichello/godot-ci:4.3
@@ -19,6 +48,23 @@ jobs:
         run: |
           mkdir -p "$HOME/.local/share/godot"
           ln -s /root/.local/share/godot/export_templates "$HOME/.local/share/godot/export_templates"
+
+      - name: Add Unity Ads plugin AAR
+        uses: actions/download-artifact@v4
+        with:
+          name: UnityAdsGodot-aar
+          path: addons/unity_ads/bin
+
+      - name: Install Android build template (needed for Gradle build)
+        run: |
+          set -e
+          TEMPLATE="$HOME/.local/share/godot/export_templates/4.3.stable/android_source.zip"
+          ls -la "$TEMPLATE"
+          mkdir -p android/build
+          unzip -q -o "$TEMPLATE" -d android/build
+          printf "4.3.stable" > android/.build_version
+          touch android/build/.gdignore
+          ls addons/unity_ads/bin
 
       - name: Export Windows Desktop
         run: |
@@ -135,6 +181,7 @@ jobs:
   release:
     name: Publish GitHub Release
     needs: [export, macos-dmg]
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write

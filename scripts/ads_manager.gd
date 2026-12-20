@@ -40,22 +40,35 @@ func _ready() -> void:
 	_plugin.connect("ad_completed", _on_ad_completed)
 	_plugin.connect("ad_show_failed", _on_ad_show_failed)
 	_plugin.connect("banner_failed", _on_banner_failed)
-	if GameState.ads_consent < 0:
-		GameState.ads_consent = 1
-		GameState.save_progress()
-	apply_consent(GameState.ads_consent == 1)
+	# COPPA: everyone is treated as a child (non-behavioural, non-personalised
+	# ads) until they say they are 13 or older. Sent before initialize().
+	_apply_age()
 	_plugin.initialize(GAME_ID_ANDROID, TEST_MODE)
 
 func is_available() -> bool:
 	return _plugin != null
 
+## True until the player has answered the first-launch age question.
 func needs_consent() -> bool:
-	return false
+	return _plugin != null and GameState.ads_age < 0
+
+func set_player_is_adult(is_adult: bool) -> void:
+	GameState.ads_age = 1 if is_adult else 0
+	GameState.ads_consent = 1 if is_adult else 0
+	GameState.save_progress()
+	_apply_age()
 
 func set_consent(personalized: bool) -> void:
 	GameState.ads_consent = 1 if personalized else 0
 	GameState.save_progress()
-	apply_consent(personalized)
+	_apply_age()
+
+func _apply_age() -> void:
+	if _plugin == null:
+		return
+	var adult := GameState.ads_age == 1
+	_plugin.setNonBehavioral(not adult)
+	apply_consent(adult and GameState.ads_consent != 0)
 
 func apply_consent(personalized: bool) -> void:
 	if _plugin:

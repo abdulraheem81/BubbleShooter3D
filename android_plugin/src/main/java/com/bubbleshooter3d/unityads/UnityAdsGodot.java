@@ -131,6 +131,17 @@ public class UnityAdsGodot extends GodotPlugin {
         }));
     }
 
+    /** COPPA: true = treat this user as a child (no behavioural ads).
+     *  Call before initialize() on every launch. */
+    @UsedByGodot
+    public void setNonBehavioral(boolean nonBehavioral) {
+        Activity activity = getActivity();
+        if (activity == null) return;
+        MetaData data = new MetaData(activity.getApplicationContext());
+        data.set("user.nonbehavioral", nonBehavioral);
+        data.commit();
+    }
+
     /** GDPR: true = player allowed personalised ads. */
     @UsedByGodot
     public void setGdprConsent(boolean consent) {

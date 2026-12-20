@@ -1675,8 +1675,8 @@ func _show_consent_prompt() -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 14)
 	card.add_child(v)
-	v.add_child(_label("Support Bubble Shooter 3D", 28, C_GOLD, HORIZONTAL_ALIGNMENT_CENTER))
-	var body := _label("This game is free and shows a few ads from Unity Ads.\nMay our ad partner use data from your device to show ads that are more relevant to you? You can still play either way.", 17, Color(0.85, 0.92, 1.0), HORIZONTAL_ALIGNMENT_CENTER)
+	v.add_child(_label("WELCOME!", 34, C_GOLD, HORIZONTAL_ALIGNMENT_CENTER))
+	var body := _label("How old are you?\nThis game is free and shows a few ads. We use your answer to keep ads safe for younger players.", 18, Color(0.85, 0.92, 1.0), HORIZONTAL_ALIGNMENT_CENTER)
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.custom_minimum_size = Vector2(440, 0)
 	v.add_child(body)
@@ -1684,16 +1684,16 @@ func _show_consent_prompt() -> void:
 	h.alignment = BoxContainer.ALIGNMENT_CENTER
 	h.add_theme_constant_override("separation", 12)
 	v.add_child(h)
-	var yes := _button("YES, PERSONALISE", Vector2(210, 52), 17)
-	var no := _button("NO THANKS", Vector2(170, 52), 17)
-	h.add_child(yes)
+	var no := _button("UNDER 13", Vector2(180, 56), 19)
+	var yes := _button("13 OR OLDER", Vector2(190, 56), 19)
 	h.add_child(no)
+	h.add_child(yes)
 	yes.pressed.connect(_on_consent_chosen.bind(true))
 	no.pressed.connect(_on_consent_chosen.bind(false))
 	_pop_in(_consent_root)
 
-func _on_consent_chosen(personalized: bool) -> void:
-	Ads.set_consent(personalized)
+func _on_consent_chosen(is_adult: bool) -> void:
+	Ads.set_player_is_adult(is_adult)
 	if is_instance_valid(_consent_root):
 		_consent_root.queue_free()
 

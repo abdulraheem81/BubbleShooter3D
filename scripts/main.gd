@@ -91,19 +91,18 @@ func _build_background_3d() -> void:
 	bg_fx.draw_pass_1 = orb
 	add_child(bg_fx)
 
-	# Warm golden halo behind the launcher
+	# Warm golden halo behind the launcher (unshaded, no shadow)
 	var halo := MeshInstance3D.new()
 	var h_sphere := SphereMesh.new()
 	h_sphere.radius = 2.4
 	h_sphere.height = 4.8
 	halo.mesh = h_sphere
 	halo.position = Vector3(0, -3.6, -7.5)
+	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var hmat := StandardMaterial3D.new()
+	hmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	hmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	hmat.albedo_color = Color(1.0, 0.82, 0.35, 0.14)
-	hmat.emission_enabled = true
-	hmat.emission = Color(1.0, 0.78, 0.28)
-	hmat.emission_energy_multiplier = 0.9
+	hmat.albedo_color = Color(1.0, 0.78, 0.28, 0.12)
 	halo.material_override = hmat
 	add_child(halo)
 

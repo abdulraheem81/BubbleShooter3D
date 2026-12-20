@@ -91,6 +91,22 @@ func _build_background_3d() -> void:
 	bg_fx.draw_pass_1 = orb
 	add_child(bg_fx)
 
+	# Warm golden halo behind the launcher
+	var halo := MeshInstance3D.new()
+	var h_sphere := SphereMesh.new()
+	h_sphere.radius = 2.4
+	h_sphere.height = 4.8
+	halo.mesh = h_sphere
+	halo.position = Vector3(0, -3.6, -7.5)
+	var hmat := StandardMaterial3D.new()
+	hmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	hmat.albedo_color = Color(1.0, 0.82, 0.35, 0.14)
+	hmat.emission_enabled = true
+	hmat.emission = Color(1.0, 0.78, 0.28)
+	hmat.emission_energy_multiplier = 0.9
+	halo.material_override = hmat
+	add_child(halo)
+
 	for i in range(3):
 		var ring := MeshInstance3D.new()
 		var torus := TorusMesh.new()
@@ -454,6 +470,9 @@ func _process(delta: float) -> void:
 
 func _update_aim_dots() -> void:
 	var show_dots := (flying_bubble == null and not game_over and not stage_cleared)
+	var dot_color := Color(0.6, 0.9, 1.0)
+	if is_instance_valid(current_bubble):
+		dot_color = Bubble3D.get_color_value(current_bubble.color_index)
 	var pos := LAUNCHER_POS
 	var dir := Vector3(cos(aim_angle), sin(aim_angle), 0.0)
 	var step_dist := 0.55
@@ -462,6 +481,10 @@ func _update_aim_dots() -> void:
 		dot.visible = show_dots
 		if not show_dots:
 			continue
+		if dot.material_override is StandardMaterial3D:
+			var dmat := dot.material_override as StandardMaterial3D
+			dmat.albedo_color = dot_color
+			dmat.emission = dot_color
 		pos += dir * step_dist
 		if pos.x > WALL_X - BUBBLE_RADIUS:
 			pos.x = (WALL_X - BUBBLE_RADIUS) - (pos.x - (WALL_X - BUBBLE_RADIUS))
@@ -672,6 +695,9 @@ func _check_win_lose() -> void:
 		stage_cleared = true
 		GameState.unlock_next_stage(GameState.current_stage, score)
 		AudioManager.play_win()
+		PopEffect.spawn_confetti(board_root, Vector3(0, 1.5, 0))
+		PopEffect.spawn_confetti(board_root, Vector3(-2.0, 2.5, 0))
+		PopEffect.spawn_confetti(board_root, Vector3(2.0, 2.5, 0))
 		var msg := "Score: %d" % score
 		if GameState.current_stage == GameState.TOTAL_STAGES:
 			msg = "All 30 Stages Complete! Score: %d" % score

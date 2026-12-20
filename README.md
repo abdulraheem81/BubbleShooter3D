@@ -148,7 +148,7 @@ Every push to `main` runs the **Build Bubble Shooter 3D** workflow:
 
 ## Ads (Android) and signing
 
-- Unity Ads: a rewarded "watch ad to continue" on game over and an interstitial every 3rd stage clear. Set `GAME_ID_ANDROID` and `TEST_MODE` in `scripts/ads_manager.gd`; create placements `Rewarded_Android` and `Interstitial_Android` in the Unity Dashboard. Ads are disabled on desktop.
+- Unity Ads: a rewarded "watch ad to continue" on game over and an interstitial every 3rd stage clear. Set `GAME_ID_ANDROID` and `TEST_MODE` in `scripts/ads_manager.gd`; create placements `BP_Rewarded_Android` and `BP_Interstitial_Android` in the Unity Dashboard. Ads are disabled on desktop.
 - The plugin in `android_plugin/` is built by CI and bundled into the APK.
 - Release-signed APK: add the secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD` and `ANDROID_KEY_ALIAS`; otherwise CI produces a debug-signed APK.
 

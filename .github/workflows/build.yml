@@ -37,7 +37,7 @@ jobs:
           chmod +x builds/linux/BubbleShooter3D.x86_64
           tar -czf builds/BubbleShooter3D-Linux-x86_64.tar.gz -C builds/linux BubbleShooter3D.x86_64
 
-      - name: Setup Android Keystore & Java SDK
+      - name: Setup Android SDK settings & debug keystore
         run: |
           keytool -genkey -v -keystore /tmp/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           mkdir -p "$HOME/.config/godot"
@@ -48,10 +48,32 @@ jobs:
           export/android/java_sdk_path = "/usr/lib/jvm/java-17-openjdk-amd64"
           EOS
 
-      - name: Export Android APK
+      - name: Set Android version (code = run number)
+        run: |
+          sed -i "s/^version\/code=.*/version\/code=${{ github.run_number }}/" export_presets.cfg
+          sed -i "s/^version\/name=.*/version\/name=\"1.0.${{ github.run_number }}\"/" export_presets.cfg
+          grep -n "^version/" export_presets.cfg
+
+      - name: Export Android APK (release-signed when secrets are set)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
           mkdir -p builds/android
-          godot --headless --verbose --export-debug "Android" builds/android/BubbleShooter3D.apk
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASS" ] && [ -n "$KEY_ALIAS" ]; then
+            echo "Signing with the release keystore"
+            echo "$KEYSTORE_B64" | base64 -d > /tmp/release.keystore
+            export GODOT_ANDROID_KEYSTORE_RELEASE_PATH=/tmp/release.keystore
+            export GODOT_ANDROID_KEYSTORE_RELEASE_USER="$KEY_ALIAS"
+            export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$KEYSTORE_PASS"
+            godot --headless --verbose --export-release "Android" builds/android/BubbleShooter3D.apk
+            rm -f /tmp/release.keystore
+          else
+            echo "::warning::Android release secrets not set - building a debug-signed APK instead"
+            godot --headless --verbose --export-debug "Android" builds/android/BubbleShooter3D.apk
+          fi
+          test -s builds/android/BubbleShooter3D.apk
 
       - name: Upload Windows Build
         uses: actions/upload-artifact@v4

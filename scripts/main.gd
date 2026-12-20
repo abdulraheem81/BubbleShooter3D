@@ -369,16 +369,16 @@ func _build_board_frame() -> void:
 
 	# Playfield back plate
 	var pq := QuadMesh.new()
-	pq.size = Vector2(9.5, 16.0)
+	pq.size = Vector2(9.5, 28.0)
 	_backplate_mat = ShaderMaterial.new()
 	_backplate_mat.shader = SH_BACKPLATE
 	_backplate_mat.set_shader_parameter("danger_y", DANGER_Y - BUBBLE_RADIUS)
-	_mesh(pq, _backplate_mat, Vector3(0, -0.2, -0.75), board_root)
+	_mesh(pq, _backplate_mat, Vector3(0, 0.0, -0.75), board_root)
 
 	# Side rails: chrome housing + flowing neon tube
 	for side in [-1.0, 1.0]:
-		_mesh(_box(Vector3(0.36, 16.0, 1.0)), _chrome_mat, Vector3(side * 4.97, -0.2, -0.3), board_root)
-		var tube := _mesh(_cyl(0.055, 16.0), _neon_flow, Vector3(side * 4.80, -0.2, 0.22), board_root, false)
+		_mesh(_box(Vector3(0.36, 28.0, 1.0)), _chrome_mat, Vector3(side * 4.97, 0.0, -0.3), board_root)
+		var tube := _mesh(_cyl(0.055, 28.0), _neon_flow, Vector3(side * 4.80, 0.0, 0.22), board_root, false)
 		tube.set_instance_shader_parameter("neon_color", Color(0.25, 0.7, 1.0))
 		tube.set_instance_shader_parameter("neon_energy", 1.8)
 		if side < 0.0:
@@ -396,7 +396,8 @@ func _build_board_frame() -> void:
 	_ceiling_bar.position.y = _ceiling_y()
 
 	# Bottom deck
-	_mesh(_box(Vector3(10.3, 0.7, 1.2)), _chrome_mat, Vector3(0, -7.45, -0.3), board_root)
+	# Deck extends far down so tall phone screens are filled; its top edge stays at y = -7.1
+	_mesh(_box(Vector3(10.3, 6.0, 1.2)), _chrome_mat, Vector3(0, -10.1, -0.3), board_root)
 	var deck_neon := _mesh(_cyl(0.045, 9.6), _neon_flat, Vector3(0, -7.08, 0.3), board_root, false)
 	deck_neon.rotation_degrees.z = 90.0
 	deck_neon.set_instance_shader_parameter("neon_color", Color(0.25, 0.7, 1.0))

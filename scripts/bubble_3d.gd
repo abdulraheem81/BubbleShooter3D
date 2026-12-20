@@ -36,7 +36,7 @@ func _build_visual() -> void:
 	var mat := StandardMaterial3D.new()
 	var c := get_color_value(color_index)
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color = Color(c.r, c.g, c.b, 0.52)
+	mat.albedo_color = Color(c.r, c.g, c.b, 0.42)
 	mat.metallic = 0.12
 	mat.roughness = 0.02
 	mat.clearcoat_enabled = true
@@ -45,8 +45,6 @@ func _build_visual() -> void:
 	mat.rim_enabled = true
 	mat.rim = 0.9
 	mat.rim_tint = 0.75
-	mat.refraction_enabled = true
-	mat.refraction_scale = 0.08
 	mat.emission_enabled = true
 	mat.emission = c * 0.15
 	mat.emission_energy_multiplier = 1.0

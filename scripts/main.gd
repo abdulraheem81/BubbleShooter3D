@@ -90,6 +90,7 @@ var _screen_flash: float = 0.0
 var _display_score: float = 0.0
 var _time: float = 0.0
 var _plate_pulse: float = 0.0
+var _mascot: Mascot
 # Background motion: spring-loaded offset shoved by hits, plus a slow drift
 var _bg_offset: Vector2 = Vector2.ZERO
 var _bg_vel: Vector2 = Vector2.ZERO
@@ -128,6 +129,7 @@ func _ready() -> void:
 	_build_background_3d()
 	_build_board_frame()
 	_build_launcher()
+	_build_mascot()
 	_build_aim()
 	_build_postfx()
 	_build_ui()
@@ -489,6 +491,12 @@ func _build_launcher() -> void:
 	swap_lbl.modulate = Color(0.7, 0.9, 1.0)
 	swap_lbl.position = NEXT_POS + Vector3(0, -0.72, 0.5)
 	board_root.add_child(swap_lbl)
+
+func _build_mascot() -> void:
+	_mascot = Mascot.new()
+	_mascot.font = _get_font()
+	_mascot.position = Vector3(3.4, -6.82, 0.15)
+	board_root.add_child(_mascot)
 
 func _build_aim() -> void:
 	var dot_mat := ShaderMaterial.new()
@@ -874,6 +882,8 @@ func load_stage(stage_num: int) -> void:
 	_display_score = 0.0
 	combo_count = 0
 	_danger = 0.0
+	if _mascot:
+		_mascot.reset()
 
 	for row in grid:
 		for b in row:
@@ -1058,6 +1068,11 @@ func _process(delta: float) -> void:
 	_update_launcher_visuals(delta)
 	_update_danger(delta)
 	_update_aim_visuals()
+	_mascot.danger = _danger
+	if is_instance_valid(flying_bubble):
+		_mascot.look_at_world(flying_bubble.position)
+	elif _traj_points.size() > 0:
+		_mascot.look_at_world(_traj_points[_traj_points.size() - 1])
 	if flying_bubble != null:
 		_step_flying_bubble(delta)
 	_display_score = lerpf(_display_score, float(score), 1.0 - exp(-delta * 8.0))
@@ -1368,10 +1383,12 @@ func _resolve_matches(placed: Bubble3D) -> void:
 		_spawn_score_popup(centroid, popup_txt, col)
 		if combo_count >= 2:
 			_show_combo(combo_count, col)
+		_mascot.react_pop(matched.size(), combo_count, col)
 		_drop_floating_bubbles()
 		_grid_version += 1
 	else:
 		combo_count = 0
+		_mascot.react_miss()
 
 	shots_taken += 1
 	if shots_taken % shots_before_drop == 0:
@@ -1434,6 +1451,7 @@ func _drop_floating_bubbles() -> void:
 	if dropped > 0:
 		score += dropped * 20
 		AudioManager.play_drop()
+		_mascot.react_drop(dropped)
 		center /= float(dropped)
 		_spawn_score_popup(center + Vector3(0, -0.6, 0), "+%d DROP" % (dropped * 20), Color(0.5, 1.0, 0.85))
 
@@ -1486,6 +1504,7 @@ func _check_win_lose() -> void:
 func _trigger_game_over() -> void:
 	game_over = true
 	AudioManager.play_lose()
+	_mascot.react_lose()
 	_add_shake(0.5, 0.3)
 	_screen_flash = 0.35
 	_postfx_mat.set_shader_parameter("flash_color", Color(1.0, 0.1, 0.15))
@@ -1505,6 +1524,7 @@ func _trigger_stage_clear() -> void:
 	var prev_best: int = GameState.high_scores.get(GameState.current_stage, 0)
 	GameState.unlock_next_stage(GameState.current_stage, score)
 	AudioManager.play_win()
+	_mascot.react_win()
 	_screen_flash = 0.4
 	_postfx_mat.set_shader_parameter("flash_color", Color(1.0, 0.95, 0.8))
 	_fov_punch = 3.0

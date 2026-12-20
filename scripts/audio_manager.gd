@@ -50,6 +50,20 @@ func play_win() -> void:
 func play_lose() -> void:
 	_play_cached("lose", 1.0, -2.0)
 
+## Mascot voice: a happy chirp, or a giggle on bigger combos.
+func play_happy(combo: int = 1) -> void:
+	var pitch := clampf(1.0 + (combo - 1) * 0.06, 1.0, 1.35) * randf_range(0.97, 1.03)
+	if combo >= 3:
+		_play_cached("giggle", pitch, -5.0)
+	else:
+		_play_cached("happy", pitch, -5.0)
+
+func play_cheer() -> void:
+	_play_cached("cheer", 1.0, -4.0)
+
+func play_sad() -> void:
+	_play_cached("sad", 1.0, -5.0)
+
 func _play_cached(key: String, pitch: float, volume_db: float) -> void:
 	if GameState.muted or not _sfx_cache.has(key):
 		return
@@ -73,6 +87,17 @@ func _build_sfx_cache() -> void:
 	_sfx_cache["drop"] = _make_sweep(0.18, 280.0, 140.0, "triangle")
 	_sfx_cache["win"] = _make_arpeggio([523.25, 659.25, 783.99, 1046.5], 0.11)
 	_sfx_cache["lose"] = _make_arpeggio([392.0, 349.23, 311.13, 261.63], 0.15)
+	# Kawaii voice: [duration, start Hz, end Hz, loudness] per syllable (0 loudness = pause)
+	_sfx_cache["happy"] = _make_voice([[0.07, 760.0, 1180.0, 0.8], [0.025, 0.0, 0.0, 0.0], [0.15, 1050.0, 1560.0, 0.85]], true)
+	_sfx_cache["giggle"] = _make_voice([
+		[0.055, 1150.0, 1320.0, 0.7], [0.03, 0.0, 0.0, 0.0],
+		[0.055, 1250.0, 1420.0, 0.7], [0.03, 0.0, 0.0, 0.0],
+		[0.07, 1350.0, 1650.0, 0.75]], true)
+	_sfx_cache["cheer"] = _make_voice([
+		[0.09, 820.0, 1200.0, 0.8], [0.04, 0.0, 0.0, 0.0],
+		[0.09, 930.0, 1320.0, 0.8], [0.04, 0.0, 0.0, 0.0],
+		[0.26, 1100.0, 1850.0, 0.9]], true)
+	_sfx_cache["sad"] = _make_voice([[0.2, 720.0, 540.0, 0.65], [0.32, 600.0, 380.0, 0.55]], false)
 
 func _start_music() -> void:
 	# Procedural 8-second looping ambient synthwave arpeggio
@@ -145,6 +170,52 @@ func _make_arpeggio(freqs: Array, note_dur: float) -> AudioStreamWAV:
 			phase += TAU * freq / SAMPLE_RATE
 			var s16 := clampi(int(sin(phase) * env * 32767.0), -32768, 32767)
 			data.encode_s16((idx * n_per + i) * 2, s16)
+	var stream := AudioStreamWAV.new()
+	stream.format = AudioStreamWAV.FORMAT_16_BITS
+	stream.mix_rate = SAMPLE_RATE
+	stream.data = data
+	return stream
+
+## Cute synthetic voice: gliding pitch with fast vibrato, a few harmonics for a
+## soft "vowel" timbre, short attack/release per syllable, optional sparkle chime.
+func _make_voice(segments: Array, sparkle: bool) -> AudioStreamWAV:
+	var total := 0
+	for seg in segments:
+		total += int(float(seg[0]) * SAMPLE_RATE)
+	var tail := int(0.35 * SAMPLE_RATE) if sparkle else 0
+	var buf := PackedFloat32Array()
+	buf.resize(total + tail)
+	var phase := 0.0
+	var idx := 0
+	for seg in segments:
+		var n := int(float(seg[0]) * SAMPLE_RATE)
+		var f0: float = seg[1]
+		var f1: float = seg[2]
+		var amp: float = seg[3]
+		for i in range(n):
+			var prog := float(i) / float(n)
+			if amp > 0.0:
+				var t := float(idx) / SAMPLE_RATE
+				var freq := lerpf(f0, f1, 1.0 - pow(1.0 - prog, 2.0))
+				freq *= 1.0 + 0.035 * sin(TAU * 26.0 * t)
+				phase += TAU * freq / SAMPLE_RATE
+				var env := minf(prog / 0.12, 1.0) * pow(1.0 - prog, 0.6)
+				var v := sin(phase) * 0.62 + sin(phase * 2.0) * 0.24 + sin(phase * 3.0) * 0.09 + sin(phase * 4.0) * 0.04
+				buf[idx] = v * env * amp * 0.55
+			idx += 1
+	if sparkle:
+		var start := maxi(total - int(0.06 * SAMPLE_RATE), 0)
+		for i in range(tail + int(0.06 * SAMPLE_RATE)):
+			var j := start + i
+			if j >= buf.size():
+				break
+			var t := float(i) / SAMPLE_RATE
+			var env := exp(-t * 11.0) * 0.16
+			buf[j] += (sin(TAU * 2093.0 * t) + sin(TAU * 3136.0 * t) * 0.6 + sin(TAU * 4186.0 * t) * 0.3) * env
+	var data := PackedByteArray()
+	data.resize(buf.size() * 2)
+	for i in range(buf.size()):
+		data.encode_s16(i * 2, clampi(int(buf[i] * 32767.0), -32768, 32767))
 	var stream := AudioStreamWAV.new()
 	stream.format = AudioStreamWAV.FORMAT_16_BITS
 	stream.mix_rate = SAMPLE_RATE

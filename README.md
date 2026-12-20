@@ -157,4 +157,13 @@ Every push to `main` runs the **Build Bubble Shooter 3D** workflow:
 <p align="center">
   <img src="docs/screenshots/stage-select.jpg" width="240" alt="Stage select">
   <img src="docs/screenshots/game-over.jpg" width="240" alt="Game over">
+  <img src="docs/screenshots/mascot-in-game.jpg" width="200" alt="Pip the mascot in game">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/mascot-expressions.jpg" width="640" alt="Pip's expressions">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/moving-background.jpg" width="640" alt="Moving nebula background">
 </p>

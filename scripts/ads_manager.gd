@@ -5,7 +5,7 @@ extends Node
 
 ## Your Unity Game ID for Android (Unity Dashboard → Monetization → Ad Units).
 ## Ads stay off while this is empty.
-const GAME_ID_ANDROID := ""
+const GAME_ID_ANDROID := "800545271"
 ## Keep true while testing: Unity serves test ads and you can't be paid for clicks.
 ## Set to false only for the version you publish.
 const TEST_MODE := true

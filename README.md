@@ -14,17 +14,19 @@ Aim, bounce shots off the walls, match three or more of a color, and clear all 3
 
 ## Download
 
-Ready-to-play builds for **Windows**, **macOS** and **Android** are published automatically on the
+Ready-to-play builds for **Windows**, **macOS**, **Linux** and **Android** are published automatically on the
 [Releases page](https://github.com/abdulraheem81/BubbleShooter3D/releases/latest) every time `main` is updated.
 
 | Platform | File |
 |---|---|
 | Windows (x86_64) | `BubbleShooter3D.exe` |
-| macOS (universal) | `BubbleShooter3D.zip` |
+| macOS (Intel + Apple Silicon) | `BubbleShooter3D.dmg` |
+| Linux (x86_64) | `BubbleShooter3D-Linux-x86_64.tar.gz` |
 | Android (arm64) | `BubbleShooter3D.apk` |
 
-> The macOS build is unsigned: right-click the app and choose **Open** the first time.
-> The Android APK is a debug build: allow installs from unknown sources to sideload it.
+- **macOS:** open the DMG and drag **Bubble Shooter 3D** into **Applications**. The app is ad-hoc signed but not notarized, so the first time right-click it and choose **Open**. If macOS still says it is damaged, run `xattr -cr "/Applications/Bubble Shooter 3D.app"`.
+- **Linux:** extract it and run it: `tar -xzf BubbleShooter3D-Linux-x86_64.tar.gz && ./BubbleShooter3D.x86_64`. It needs a Vulkan-capable GPU driver.
+- **Android:** the APK is a debug build, so allow installs from unknown sources to sideload it.
 
 ## How to play
 
@@ -89,11 +91,12 @@ The camera adapts to any aspect ratio: tall phones fit the full board width and 
 
 ### Exporting
 
-Export presets for Windows, macOS and Android are included in `export_presets.cfg`. Install the Godot 4.3 export templates, then use **Project → Export**, or the command line:
+Export presets for Windows, macOS, Linux and Android are included in `export_presets.cfg`. Install the Godot 4.3 export templates, then use **Project → Export**, or the command line:
 
 ```bash
 godot --headless --export-release "Windows Desktop" builds/windows/BubbleShooter3D.exe
-godot --headless --export-release "macOS" builds/macos/BubbleShooter3D.zip
+godot --headless --export-release "macOS" builds/macos/BubbleShooter3D.zip   # use .dmg when exporting on a Mac
+godot --headless --export-release "Linux" builds/linux/BubbleShooter3D.x86_64
 godot --headless --export-debug   "Android" builds/android/BubbleShooter3D.apk
 ```
 
@@ -125,7 +128,7 @@ shaders/
   danger_line.gdshader   Danger laser
   postfx.gdshader        Full-screen finishing pass
 .github/workflows/
-  build.yml              CI: exports all platforms and publishes a GitHub Release
+  build.yml              CI: exports all platforms, builds the macOS DMG, publishes a GitHub Release
 ```
 
 ## Performance tips
@@ -137,7 +140,11 @@ The game targets desktop and modern Vulkan-capable phones. If it runs slowly on 
 
 ## Continuous integration
 
-Every push to `main` runs the **Build Bubble Shooter 3D** workflow in the `barichello/godot-ci:4.3` container. It exports the Windows, macOS and Android builds, uploads them as workflow artifacts, and creates a release tagged `v1.0.<run number>`.
+Every push to `main` runs the **Build Bubble Shooter 3D** workflow:
+
+1. **Export** (Ubuntu, `barichello/godot-ci:4.3`): builds Windows, macOS, Linux and Android.
+2. **Package macOS DMG** (macOS runner): ad-hoc signs the app and wraps it in a DMG with an Applications shortcut.
+3. **Publish GitHub Release**: attaches the `.exe`, `.dmg`, Linux `.tar.gz` and `.apk` to a release tagged `v1.0.<run number>`.
 
 ## More screenshots
 

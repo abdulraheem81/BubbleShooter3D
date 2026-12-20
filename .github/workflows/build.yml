@@ -7,9 +7,8 @@ on:
 
 jobs:
   export:
+    name: Export (Windows, macOS, Linux, Android)
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     container:
       image: barichello/godot-ci:4.3
     steps:
@@ -26,21 +25,28 @@ jobs:
           mkdir -p builds/windows
           godot --headless --verbose --export-release "Windows Desktop" builds/windows/BubbleShooter3D.exe
 
-      - name: Export macOS
+      - name: Export macOS (app bundle, packaged as DMG later)
         run: |
           mkdir -p builds/macos
           godot --headless --verbose --export-release "macOS" builds/macos/BubbleShooter3D.zip
+
+      - name: Export Linux
+        run: |
+          mkdir -p builds/linux
+          godot --headless --verbose --export-release "Linux" builds/linux/BubbleShooter3D.x86_64
+          chmod +x builds/linux/BubbleShooter3D.x86_64
+          tar -czf builds/BubbleShooter3D-Linux-x86_64.tar.gz -C builds/linux BubbleShooter3D.x86_64
 
       - name: Setup Android Keystore & Java SDK
         run: |
           keytool -genkey -v -keystore /tmp/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           mkdir -p "$HOME/.config/godot"
-          cat << 'EOF' >> "$HOME/.config/godot/editor_settings-4.3.tres"
+          cat << 'EOS' >> "$HOME/.config/godot/editor_settings-4.3.tres"
           export/android/debug_keystore = "/tmp/debug.keystore"
           export/android/debug_keystore_user = "androiddebugkey"
           export/android/debug_keystore_pass = "android"
           export/android/java_sdk_path = "/usr/lib/jvm/java-17-openjdk-amd64"
-          EOF
+          EOS
 
       - name: Export Android APK
         run: |
@@ -51,19 +57,75 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: BubbleShooter3D-Windows
-          path: builds/windows/
+          path: builds/windows/BubbleShooter3D.exe
 
-      - name: Upload macOS Build
+      - name: Upload macOS App (zip, input for DMG job)
         uses: actions/upload-artifact@v4
         with:
-          name: BubbleShooter3D-macOS
-          path: builds/macos/
+          name: BubbleShooter3D-macOS-app
+          path: builds/macos/BubbleShooter3D.zip
+          retention-days: 3
+
+      - name: Upload Linux Build
+        uses: actions/upload-artifact@v4
+        with:
+          name: BubbleShooter3D-Linux
+          path: builds/BubbleShooter3D-Linux-x86_64.tar.gz
 
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
         with:
           name: BubbleShooter3D-Android-APK
-          path: builds/android/
+          path: builds/android/BubbleShooter3D.apk
+
+  macos-dmg:
+    name: Package macOS DMG
+    needs: export
+    runs-on: macos-latest
+    steps:
+      - name: Download macOS app
+        uses: actions/download-artifact@v4
+        with:
+          name: BubbleShooter3D-macOS-app
+          path: in
+
+      - name: Build DMG
+        run: |
+          set -e
+          mkdir -p dmg
+          ditto -x -k in/BubbleShooter3D.zip dmg/
+          APP="$(find dmg -maxdepth 1 -name '*.app' | head -n 1)"
+          echo "App bundle: $APP"
+          xattr -cr "$APP"
+          # Ad-hoc signature so the app can launch on Apple Silicon Macs
+          codesign --force --deep --sign - "$APP"
+          codesign --verify --deep --verbose=2 "$APP"
+          ln -s /Applications dmg/Applications
+          hdiutil create -volname "Bubble Shooter 3D" -srcfolder dmg -ov -format UDZO BubbleShooter3D.dmg
+          hdiutil verify BubbleShooter3D.dmg
+
+      - name: Upload DMG
+        uses: actions/upload-artifact@v4
+        with:
+          name: BubbleShooter3D-macOS-DMG
+          path: BubbleShooter3D.dmg
+
+  release:
+    name: Publish GitHub Release
+    needs: [export, macos-dmg]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download builds
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: BubbleShooter3D-*
+          merge-multiple: true
+
+      - name: List files
+        run: ls -la dist
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
@@ -71,6 +133,7 @@ jobs:
           tag_name: v1.0.${{ github.run_number }}
           name: Bubble Shooter 3D v1.0.${{ github.run_number }}
           files: |
-            builds/windows/BubbleShooter3D.exe
-            builds/macos/BubbleShooter3D.zip
-            builds/android/BubbleShooter3D.apk
+            dist/BubbleShooter3D.exe
+            dist/BubbleShooter3D.dmg
+            dist/BubbleShooter3D-Linux-x86_64.tar.gz
+            dist/BubbleShooter3D.apk

@@ -53,21 +53,19 @@ func _build_visual() -> void:
 	_mesh_instance.material_override = mat
 	add_child(_mesh_instance)
 
-	# Inner glowing crystal core for realistic glass-marble depth
+	# Inner rotating faceted gem core for advanced glass-marble depth
 	_core_instance = MeshInstance3D.new()
-	var core_sphere := SphereMesh.new()
-	core_sphere.radius = 0.24
-	core_sphere.height = 0.48
-	core_sphere.radial_segments = 16
-	core_sphere.rings = 12
-	_core_instance.mesh = core_sphere
+	var core_gem := BoxMesh.new()
+	core_gem.size = Vector3(0.32, 0.32, 0.32)
+	_core_instance.mesh = core_gem
+	_core_instance.rotation_degrees = Vector3(35.0, 45.0, 20.0)
 	var core_mat := StandardMaterial3D.new()
-	core_mat.albedo_color = c.lightened(0.25)
-	core_mat.metallic = 0.45
-	core_mat.roughness = 0.15
+	core_mat.albedo_color = c.lightened(0.35)
+	core_mat.metallic = 0.7
+	core_mat.roughness = 0.08
 	core_mat.emission_enabled = true
 	core_mat.emission = c
-	core_mat.emission_energy_multiplier = 1.8
+	core_mat.emission_energy_multiplier = 2.2
 	_core_instance.material_override = core_mat
 	add_child(_core_instance)
 
@@ -96,9 +94,12 @@ func _process(delta: float) -> void:
 		if position.y < -12.0:
 			queue_free()
 	else:
-		# Subtle 3D breathing/bobbing
+		# Subtle 3D breathing/bobbing + spinning inner gem
 		var t := Time.get_ticks_msec() * 0.003 + _bob_offset
 		_mesh_instance.scale = _base_scale * (1.0 + sin(t) * 0.025)
+		if is_instance_valid(_core_instance):
+			_core_instance.rotate_y(delta * 1.4)
+			_core_instance.rotate_x(delta * 0.7)
 
 func start_fall() -> void:
 	is_falling = true

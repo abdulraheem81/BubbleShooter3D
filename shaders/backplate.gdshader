@@ -1,6 +1,12 @@
-// Glossy dark playfield with animated hexagonal energy grid.
+// Tinted glass playfield: a window onto the deep-space background
+// (with true camera parallax) under an animated hexagonal energy grid.
 shader_type spatial;
 render_mode blend_mix, cull_back, diffuse_burley, specular_schlick_ggx;
+
+#include "res://shaders/nebula_common.gdshaderinc"
+
+uniform float bg_plane_z = -9.0;
+uniform float window_strength = 0.42;
 
 uniform float danger = 0.0;
 uniform float pulse = 0.0;
@@ -36,12 +42,21 @@ void fragment() {
 	vec3 line_col = mix(vec3(0.1, 0.35, 0.9), vec3(0.9, 0.08, 0.18), red_zone);
 	float side = smoothstep(4.7, 2.0, abs(wpos.x));
 
-	ALBEDO = vec3(0.012, 0.016, 0.035);
-	METALLIC = 0.75;
-	ROUGHNESS = 0.32 + edge * 0.2;
-	SPECULAR = 0.5;
+	// Where the camera ray through this pixel meets the background plane
+	vec3 cam = CAMERA_POSITION_WORLD;
+	float k = (cam.z - bg_plane_z) / max(cam.z - wpos.z, 0.001);
+	vec2 bg_xy = cam.xy + (wpos.xy - cam.xy) * k;
+	vec3 space = nebula_color(bg_xy, TIME);
+	// Keep the area around the bubbles a little darker for readability
+	float read_mask = 0.75 + 0.25 * smoothstep(5.5, 1.0, abs(wpos.y - 1.0));
 
-	vec3 em = line_col * edge * (0.03 + 0.2 * wave + pulse * 0.7) * (0.35 + 0.65 * side);
+	ALBEDO = vec3(0.006, 0.008, 0.018);
+	METALLIC = 0.5;
+	ROUGHNESS = 0.3 + edge * 0.25;
+	SPECULAR = 0.45;
+
+	vec3 em = space * window_strength * read_mask * (1.0 - edge * 0.6);
+	em += line_col * edge * (0.03 + 0.2 * wave + pulse * 0.7) * (0.35 + 0.65 * side);
 	em += line_col * (1.0 - edge) * twinkle * 0.05;
 	float dz = smoothstep(danger_y + 0.2, danger_y - 1.6, wpos.y);
 	em += vec3(1.0, 0.06, 0.12) * dz * (0.03 + danger * 0.25 * (0.6 + 0.4 * sin(TIME * 7.0)));

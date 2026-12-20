@@ -90,6 +90,13 @@ var _screen_flash: float = 0.0
 var _display_score: float = 0.0
 var _time: float = 0.0
 var _plate_pulse: float = 0.0
+# Background motion: spring-loaded offset shoved by hits, plus a slow drift
+var _bg_offset: Vector2 = Vector2.ZERO
+var _bg_vel: Vector2 = Vector2.ZERO
+var _cam_kick: Vector3 = Vector3.ZERO
+var _cam_kick_vel: Vector3 = Vector3.ZERO
+var _ripple_age: float = 10.0
+const BG_PLANE_Z := -9.0
 
 # --- UI
 var _font: SystemFont
@@ -1002,6 +1009,7 @@ func _shoot() -> void:
 	PopEffect.muzzle_flash(board_root, LAUNCHER_POS + dir * 1.55, col, dir)
 	PopEffect.flash_light(board_root, LAUNCHER_POS + dir * 1.5 + Vector3(0, 0, 1.0), col, 4.0, 0.2, 5.0)
 	_add_shake(0.07, 0.05)
+	_bg_impulse(-Vector2(dir.x, dir.y), 3.0, 0.4)
 	var recoil := -dir * 0.22
 	var tw := _launcher_pivot.create_tween()
 	tw.tween_property(_launcher_pivot, "position", LAUNCHER_POS + recoil, 0.04)
@@ -1045,6 +1053,7 @@ func _detach_flight_fx(b: Bubble3D) -> void:
 # =====================================================================
 func _process(delta: float) -> void:
 	_time += delta
+	_update_background_motion(delta)
 	_update_camera(delta)
 	_update_launcher_visuals(delta)
 	_update_danger(delta)
@@ -1075,10 +1084,40 @@ func _update_camera(delta: float) -> void:
 		_shake_time -= delta
 		var k := clampf(_shake_time / _shake_dur, 0.0, 1.0)
 		shake = Vector3(sin(_time * 71.0) + sin(_time * 37.0) * 0.5, cos(_time * 57.0) + cos(_time * 23.0) * 0.5, 0.0) * _shake_strength * k
-	camera.position = _cam_base_pos + _cam_sway + shake
+	camera.position = _cam_base_pos + _cam_sway + _cam_kick + shake
 	camera.rotation.y = atan(_cam_sway.x / _cam_base_pos.z)
 	_fov_punch = move_toward(_fov_punch, 0.0, delta * 10.0)
 	camera.fov = _base_fov - _fov_punch
+
+## Push the background (and nudge the camera) in a direction. Springs back.
+func _bg_impulse(dir: Vector2, strength: float, cam_strength: float = 0.0) -> void:
+	_bg_vel += dir * strength
+	_cam_kick_vel += Vector3(dir.x, dir.y, 0.0) * cam_strength
+
+## Send a ripple through space from a world position on the board.
+func _bg_ripple(world_pos: Vector3, col: Color, strength: float) -> void:
+	var k := (_cam_base_pos.z - BG_PLANE_Z) / _cam_base_pos.z
+	var center := Vector2(world_pos.x, world_pos.y) * k
+	_ripple_age = 0.0
+	for m in [_nebula_mat, _backplate_mat]:
+		m.set_shader_parameter("ripple_center", center)
+		m.set_shader_parameter("ripple_strength", strength)
+		m.set_shader_parameter("ripple_color", col)
+
+func _update_background_motion(delta: float) -> void:
+	# Springs: background offset (soft, floaty) and camera kick (tight)
+	_bg_vel += (-_bg_offset * 14.0 - _bg_vel * 3.2) * delta
+	_bg_offset += _bg_vel * delta
+	_cam_kick_vel += (-_cam_kick * 60.0 - _cam_kick_vel * 9.0) * delta
+	_cam_kick += _cam_kick_vel * delta
+	_ripple_age += delta
+	# Camera movement is amplified so the deep layers visibly slide
+	var cam_off := camera.position - _cam_base_pos
+	var drift := Vector2(sin(_time * 0.11) * 1.5, _time * 0.35)
+	var parallax := Vector2(cam_off.x, cam_off.y) * 6.0 + _bg_offset + drift
+	for m in [_nebula_mat, _backplate_mat]:
+		m.set_shader_parameter("bg_parallax", parallax)
+		m.set_shader_parameter("ripple_age", _ripple_age)
 
 func _update_launcher_visuals(delta: float) -> void:
 	_launcher_color = _launcher_color.lerp(_launcher_target_color, 1.0 - exp(-delta * 10.0))
@@ -1116,7 +1155,8 @@ func _update_danger(delta: float) -> void:
 	_postfx_mat.set_shader_parameter("danger", _danger * 0.5)
 	_backplate_mat.set_shader_parameter("danger", _danger)
 	_danger_mat.set_shader_parameter("danger", _danger)
-	_nebula_mat.set_shader_parameter("danger", _danger * 0.6)
+	_nebula_mat.set_shader_parameter("bg_danger", _danger * 0.6)
+	_backplate_mat.set_shader_parameter("bg_danger", _danger * 0.6)
 
 func _update_pip_pulse() -> void:
 	var left := shots_before_drop - (shots_taken % shots_before_drop)
@@ -1242,6 +1282,7 @@ func _trigger_bounce_fx(impact_pos: Vector3, side: int) -> void:
 		return
 	var col := Bubble3D.get_color_value(flying_bubble.color_index)
 	PopEffect.spark_burst(board_root, impact_pos, col, 0.7)
+	_bg_impulse(Vector2(-float(side), 0.0), 4.0, 0.8)
 	var rail := _rail_right if side > 0 else _rail_left
 	rail.set_instance_shader_parameter("hit_pos", impact_pos.y + rail.position.x)
 	var tw := rail.create_tween()
@@ -1286,6 +1327,7 @@ func _snap_flying_bubble() -> void:
 	_grid_version += 1
 
 	placed.land(impact_dir)
+	_bg_impulse(Vector2(impact_dir.x, impact_dir.y), 3.5, 0.5)
 	for r in range(grid.size()):
 		for c in range(grid[r].size()):
 			var b: Bubble3D = grid[r][c]
@@ -1319,6 +1361,9 @@ func _resolve_matches(placed: Bubble3D) -> void:
 		_plate_pulse = minf(0.5 + combo_count * 0.2, 1.2)
 		PopEffect.flash_light(board_root, centroid + Vector3(0, 0, 1.6), col, 3.5 + combo_count * 1.0, 0.45, 7.0)
 		PopEffect.shockwave(board_root, origin, col, minf(2.6 + matched.size() * 0.18, 6.0))
+		var push := Vector2(centroid.x, centroid.y - LAUNCHER_POS.y).normalized()
+		_bg_impulse(push, 6.0 + matched.size() * 0.6 + combo_count * 2.0, 1.2 + combo_count * 0.4)
+		_bg_ripple(centroid, col, clampf(0.7 + matched.size() * 0.08 + combo_count * 0.2, 0.7, 2.0))
 		var popup_txt := "+%d" % gained
 		_spawn_score_popup(centroid, popup_txt, col)
 		if combo_count >= 2:
@@ -1421,6 +1466,7 @@ func _animate_ceiling_drop() -> void:
 	htw.tween_method(func(v: float): _ceiling_neon.set_instance_shader_parameter("neon_energy", v), 9.0, 3.0, 0.7)
 	_plate_pulse = 1.0
 	_add_shake(0.3, 0.22)
+	_bg_impulse(Vector2.DOWN, 9.0, 1.5)
 	AudioManager.play_bounce()
 	PopEffect.flash_light(board_root, Vector3(0, _ceiling_y() - 0.5, 1.5), Color(0.6, 0.5, 1.0), 5.0, 0.5, 10.0)
 
@@ -1462,6 +1508,8 @@ func _trigger_stage_clear() -> void:
 	_screen_flash = 0.4
 	_postfx_mat.set_shader_parameter("flash_color", Color(1.0, 0.95, 0.8))
 	_fov_punch = 3.0
+	_bg_ripple(Vector3(0, 0, 0), Color(1.0, 0.9, 0.6), 2.2)
+	_bg_impulse(Vector2.UP, 10.0, 0.0)
 	for p in [Vector3(0, -2.0, 0.5), Vector3(-3.0, -1.0, 0.5), Vector3(3.0, -1.0, 0.5)]:
 		PopEffect.spawn_confetti(board_root, p)
 	PopEffect.flash_light(board_root, Vector3(0, 0, 3.0), Color(1.0, 0.9, 0.6), 8.0, 1.2, 14.0)
